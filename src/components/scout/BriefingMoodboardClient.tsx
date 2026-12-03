@@ -143,8 +143,8 @@ export function BriefingMoodboardClient() {
           <textarea value={briefing} onChange={(event) => setBriefing(event.target.value)} rows={8} maxLength={6000} placeholder="Cole o briefing completo: objetivo, mensagem, contexto, tom, referências desejadas..." className="rounded-xl border border-[var(--share-line)] p-4 text-sm font-normal leading-6" />
         </label>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <TextArea label="Obrigatórios" value={mustHave} onChange={setMustHave} placeholder="Logo, cores, pessoas, produto, texto, enquadramento..." />
-          <TextArea label="Evitar" value={avoid} onChange={setAvoid} placeholder="Clichês, estilos, elementos proibidos..." />
+          <TagSelector label="Obrigatórios" value={mustHave} onChange={setMustHave} suggestions={["Logo", "Cores da marca", "Tipografia da marca", "Pessoas", "Produto", "Texto obrigatório", "Enquadramento", "Diversidade e inclusão", "Acessibilidade", "Elementos culturais", "Identidade visual do cliente", "Formato da peça"]} />
+          <TagSelector label="Evitar" value={avoid} onChange={setAvoid} suggestions={["Clichês", "Estereótipos culturais", "Excesso de elementos", "Cores fora da marca", "Baixo contraste", "Tipografia ilegível", "Imagens genéricas", "Fotos muito posadas", "Elementos de concorrentes", "Imagens sem licença adequada", "Poluição visual", "Estilos incompatíveis"]} />
         </div>
         <label className="mt-4 grid gap-1 text-xs font-semibold text-zinc-600">Aprendizados de projetos aprovados <span className="font-normal text-zinc-400">(opcional)</span>
           <textarea value={approvedHistory} onChange={(event) => setApprovedHistory(event.target.value)} rows={3} maxLength={1800} placeholder="Cole aqui referências, padrões ou decisões visuais já aprovadas pela equipe." className="rounded-xl border border-[var(--share-line)] p-3 text-sm font-normal leading-6" />
@@ -229,8 +229,50 @@ export function BriefingMoodboardClient() {
 function Field({label,value,onChange,placeholder}:{label:string;value:string;onChange:(v:string)=>void;placeholder?:string}) {
   return <label className="grid gap-1 text-xs font-semibold text-zinc-600">{label}<input value={value} onChange={(e)=>onChange(e.target.value)} placeholder={placeholder} className="h-11 rounded-xl border border-[var(--share-line)] px-3 text-sm font-normal" /></label>;
 }
-function TextArea({label,value,onChange,placeholder}:{label:string;value:string;onChange:(v:string)=>void;placeholder?:string}) {
-  return <label className="grid gap-1 text-xs font-semibold text-zinc-600">{label}<textarea value={value} onChange={(e)=>onChange(e.target.value)} rows={3} placeholder={placeholder} className="rounded-xl border border-[var(--share-line)] p-3 text-sm font-normal leading-5" /></label>;
+function TagSelector({label,value,onChange,suggestions}:{label:string;value:string;onChange:(v:string)=>void;suggestions:string[]}) {
+  const [custom,setCustom] = useState("");
+  const [added,setAdded] = useState<string[]>([]);
+  const [message,setMessage] = useState("");
+  const selected = value.split("\n").map(item=>item.trim()).filter(Boolean);
+  const options = Array.from(new Set([...suggestions,...added,...selected]));
+  const normalize = (text:string) => text.trim().toLocaleLowerCase("pt-BR");
+  function toggle(option:string) {
+    const exists = selected.some(item=>normalize(item)===normalize(option));
+    const next = exists ? selected.filter(item=>normalize(item)!==normalize(option)) : [...selected,option];
+    if(next.join("\n").length>1200){setMessage("Limite de 1.200 caracteres atingido.");return;}
+    setMessage("");
+    onChange(next.join("\n"));
+  }
+  function add(){
+    const item=custom.replace(/[\r\n]+/g," ").trim();
+    if(!item)return;
+    const existing=options.find(option=>normalize(option)===normalize(item));
+    const chosen=existing||item;
+    if(!selected.some(option=>normalize(option)===normalize(chosen))){
+      if([...selected,chosen].join("\n").length>1200){setMessage("Limite de 1.200 caracteres atingido.");return;}
+      toggle(chosen);
+    }
+    if(!existing)setAdded(previous=>[...previous,item]);
+    setCustom("");
+  }
+  return <fieldset className="min-w-0 rounded-xl border border-[var(--share-line)] p-3">
+    <legend className="px-1 text-xs font-semibold text-zinc-600">{label}</legend>
+    <p className="mb-3 text-xs text-zinc-500">Clique para selecionar ou remover. Adicione suas próprias opções.</p>
+    <div className="flex flex-wrap gap-2">
+      {options.map(option=>{
+        const active=selected.some(item=>normalize(item)===normalize(option));
+        return <button key={option} type="button" aria-pressed={active} onClick={()=>toggle(option)} className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition ${active?"border-[var(--share-green-950)] bg-[var(--share-green-950)] text-white":"border-[var(--share-line)] bg-white text-zinc-600 hover:bg-[#eef5ec]"}`}>
+          {active ? "✓ " : "+ "}{option}{active ? " ×" : ""}
+        </button>;
+      })}
+    </div>
+    <div className="mt-3 flex gap-2">
+      <input aria-label={`Nova opção: ${label}`} value={custom} maxLength={180} onChange={event=>setCustom(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();add();}}} placeholder="Adicionar opção..." className="min-w-0 flex-1 rounded-lg border border-[var(--share-line)] px-3 py-2 text-xs" />
+      <button type="button" onClick={add} disabled={!custom.trim()} className="rounded-lg bg-[var(--share-lime)] px-3 py-2 text-xs font-bold text-[var(--share-green-950)] disabled:opacity-50">Adicionar</button>
+    </div>
+    <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500"><span>{selected.length} selecionado(s)</span><button type="button" disabled={!selected.length} onClick={()=>{onChange("");setMessage("");}} className="underline disabled:opacity-40">Limpar seleção</button></div>
+    {message?<p role="alert" className="mt-2 text-xs text-red-700">{message}</p>:null}
+  </fieldset>;
 }
 function SummaryCard({title,text}:{title:string;text:string}) { return <div className="rounded-xl bg-[#f5f8f2] p-4"><p className="text-[10px] font-bold uppercase tracking-wide text-[var(--share-green-800)]">{title}</p><p className="mt-2 text-sm leading-6 text-zinc-600">{text}</p></div>; }
 function Info({label,value}:{label:string;value:string}) { return <div><dt className="font-bold uppercase tracking-wide text-[var(--share-green-800)]">{label}</dt><dd className="mt-1 leading-5 text-zinc-600">{value}</dd></div>; }
