@@ -261,22 +261,22 @@ function TagSelector({label,value,onChange,suggestions,maxLength=1200}:{label:st
     if(!existing)setAdded(previous=>[...previous,item]);
     setCustom("");
   }
-  return <fieldset className="min-w-0 rounded-xl border border-[var(--share-line)] p-3">
+  return <fieldset className="min-w-0 rounded-lg border border-[var(--share-line)] p-2">
     <legend className="px-1 text-xs font-semibold text-zinc-600">{label}</legend>
-    <p className="mb-3 text-xs text-zinc-500">Clique para selecionar ou remover. Adicione suas próprias opções.</p>
-    <div className="flex flex-wrap gap-2">
+    <p className="mb-2 text-[11px] leading-tight text-zinc-500">Clique para selecionar ou remover.</p>
+    <div className="flex flex-wrap gap-1">
       {options.map(option=>{
         const active=selected.some(item=>normalize(item)===normalize(option));
-        return <button key={option} type="button" aria-pressed={active} onClick={()=>toggle(option)} className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition ${active?"border-[var(--share-green-950)] bg-[var(--share-green-950)] text-white":"border-[var(--share-line)] bg-white text-zinc-600 hover:bg-[#eef5ec]"}`}>
+        return <button key={option} type="button" aria-pressed={active} onClick={()=>toggle(option)} className={`inline-flex max-w-full items-center gap-0.5 rounded-full border px-2 py-0.5 !text-[11px] !leading-5 font-medium transition ${active?"border-[var(--share-green-950)] bg-[var(--share-green-950)] text-white":"border-[var(--share-line)] bg-white text-zinc-600 hover:bg-[#eef5ec]"}`}>
           {active ? "✓ " : "+ "}{option}{active ? " ×" : ""}
         </button>;
       })}
     </div>
-    <div className="mt-3 flex gap-2">
-      <input aria-label={`Nova opção: ${label}`} value={custom} maxLength={180} onChange={event=>setCustom(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();add();}}} placeholder="Adicionar opção..." className="min-w-0 flex-1 rounded-lg border border-[var(--share-line)] px-3 py-2 text-xs" />
-      <button type="button" onClick={add} disabled={!custom.trim()} className="rounded-lg bg-[var(--share-lime)] px-3 py-2 text-xs font-bold text-[var(--share-green-950)] disabled:opacity-50">Adicionar</button>
+    <div className="mt-2 flex gap-1.5">
+      <input aria-label={`Nova opção: ${label}`} value={custom} maxLength={180} onChange={event=>setCustom(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();add();}}} placeholder="Adicionar opção..." className="min-w-0 flex-1 rounded-md border border-[var(--share-line)] px-2 py-1 !text-[11px] !leading-5" />
+      <button type="button" onClick={add} disabled={!custom.trim()} className="rounded-md bg-[var(--share-lime)] px-2 py-1 !text-[11px] !leading-5 font-bold text-[var(--share-green-950)] disabled:opacity-50">Adicionar</button>
     </div>
-    <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500"><span>{selected.length} selecionado(s)</span><button type="button" disabled={!selected.length} onClick={()=>{onChange("");setMessage("");}} className="underline disabled:opacity-40">Limpar seleção</button></div>
+    <div className="mt-1.5 flex items-center justify-between text-[10px] text-zinc-500"><span>{selected.length} selecionado(s)</span><button type="button" disabled={!selected.length} onClick={()=>{onChange("");setMessage("");}} className="!text-[10px] !leading-4 underline disabled:opacity-40">Limpar seleção</button></div>
     {message?<p role="alert" className="mt-2 text-xs text-red-700">{message}</p>:null}
   </fieldset>;
 }
