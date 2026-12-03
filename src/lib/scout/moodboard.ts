@@ -3,6 +3,8 @@ import "server-only";
 import { z } from "zod";
 import { getBrandContext, type BrandContext } from "@/lib/scout/mkt/brands";
 import type { BrandId } from "@/lib/scout/mkt/types";
+import { resolveGeminiCredential } from "@/lib/connectors/platformCredentials";
+import { supportsLegacyGeminiSamplingParameters } from "@/lib/connectors/geminiCompatibility";
 
 export const moodboardInputSchema = z.object({
   projectName: z.string().trim().min(2).max(160),
@@ -42,12 +44,17 @@ export type MoodboardDirection = z.infer<typeof directionSchema>;
 
 export async function interpretMoodboardBrief(input: MoodboardInput): Promise<{ interpretation: MoodboardInterpretation; mode: "ai" | "fallback" }> {
   const brand = getBrandContext(input.brandId as BrandId);
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_GEMINI_API_KEY?.trim();
-  if (!apiKey) return { interpretation: fallbackInterpretation(input, brand), mode: "fallback" };
+  const resolution = await resolveGeminiCredential();
+  const apiKey = resolution.available ? resolution.credential : null;
+  if (!apiKey) { console.warn("[moodboard] Gemini credential unavailable"); return { interpretation: fallbackInterpretation(input, brand), mode: "fallback" }; }
 
   const model = process.env.SCOUT_GEMINI_MODEL || process.env.GEMINI_MODEL || "gemini-3.8-flash";
   const prompt = [
-    "Você é um diretor de arte sênior e estrategista visual.",
+    "Você é uma diretora de arte sênior, especialista em branding, semiótica, curadoria cultural, design gráfico, tipografia e teoria das cores.",
+    "Estruture o briefing distinguindo fatos, inferências e lacunas. Crie três territórios criativos distintos, contextualizados e aplicáveis ao canal. Respeite os elementos obrigatórios e as restrições.",
+    "Pesquise conceitualmente referências de fotografia, arte, arquitetura, materiais, grafismos, cartazes e cultura contemporânea; não reduza territórios culturais a estereótipos. Não invente fontes ou imagens.",
+    "Sugira famílias tipográficas concretas para títulos e textos, justificando suas funções; sugira paletas HEX contextualizadas, sem alegar extração de cores de imagens ainda não obtidas.",
+    "Cada searchQuery deve ter 3 a 7 termos visuais concretos em inglês; evite frases completas, conectivos e tradução literal de todo o briefing. As keywords devem ser termos de busca, não palavras soltas do texto.",
     "Transforme um briefing de design em rotas visuais que possam ser usadas para pesquisar referências fotográficas e montar um moodboard preliminar.",
     "Não invente fatos sobre a marca, público ou projeto. Use apenas o briefing e o contexto fornecido.",
     "Não dependa de Pinterest ou Behance. As consultas de imagem serão executadas em bancos como Unsplash, Pexels, Pixabay e Openverse.",
@@ -69,7 +76,7 @@ export async function interpretMoodboardBrief(input: MoodboardInput): Promise<{ 
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {
-          temperature: 0.7,
+          ...(supportsLegacyGeminiSamplingParameters(model) ? { temperature: 0.7 } : {}),
           responseMimeType: "application/json",
           responseSchema: {
             type: "object",
@@ -106,15 +113,16 @@ export async function interpretMoodboardBrief(input: MoodboardInput): Promise<{ 
         },
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(45000),
     });
-    if (!response.ok) throw new Error("provider");
-    const body = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-    const raw = body.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
+    if (!response.ok) { console.warn("[moodboard] Gemini HTTP", response.status, model); throw new Error("provider"); }
+    const body = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> };
+    const raw = body.candidates?.[0]?.content?.parts?.filter((part) => !part.thought).map((part) => part.text || "").join("").trim();
     if (!raw) throw new Error("empty");
     const parsed = moodboardInterpretationSchema.parse(JSON.parse(stripCodeFence(raw)));
     return { interpretation: parsed, mode: "ai" };
-  } catch {
+  } catch (error) {
+    console.warn("[moodboard] Interpretation fallback", error instanceof Error ? error.name : "unknown");
     return { interpretation: fallbackInterpretation(input, brand), mode: "fallback" };
   }
 }
