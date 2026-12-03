@@ -19,7 +19,7 @@ type ScoutImage = {
   id: string; provider: string; providerLabel: string; title: string; previewUrl: string; fullUrl: string;
   sourceUrl: string; width: number; height: number; author: string; score: number; attribution: string;
 };
-type SearchResponse = { results: ScoutImage[]; rawCount: number; prefilteredCount: number; searchQueries: string[]; error?: string };
+type SearchResponse = { results: ScoutImage[]; rawCount: number; prefilteredCount: number; searchQueries: string[]; providers?: Array<{provider:string;configured:boolean;ok:boolean;count:number;error?:string}>; error?: string };
 
 const visualTransferKey = "share:mkt-scout:visual-selection";
 
@@ -107,11 +107,15 @@ export function BriefingMoodboardClient() {
     setImages([]);
     setSelectedImageIds([]);
     try {
-      const query = [direction.searchQuery, ...direction.keywords.slice(0, 5)].join(" | ").slice(0, 480);
+      const query = direction.searchQuery.trim().slice(0, 480);
       const response = await fetch(`/api/scout/images/search?q=${encodeURIComponent(query)}`, { cache: "no-store" });
       const body = await response.json() as SearchResponse;
       if (!response.ok) throw new Error(body.error || "Não foi possível buscar as referências.");
       setImages(body.results || []);
+      if (!body.results?.length) {
+        const available = body.providers?.filter(provider => provider.configured && provider.ok).map(provider => provider.provider).join(", ");
+        setError(available ? `Nenhuma referência encontrada em ${available}. Tente uma busca mais ampla no Visual Scout.` : "Nenhum banco de imagens respondeu com sucesso. Confira os conectores e tente novamente.");
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível buscar as referências.");
     } finally {
