@@ -28,7 +28,9 @@ export function BriefingMoodboardClient() {
   const [brandId, setBrandId] = useState<BrandId>("share");
   const [briefing, setBriefing] = useState("");
   const [audience, setAudience] = useState("");
-  const [deliverable, setDeliverable] = useState("");
+  const [pieces, setPieces] = useState("");
+  const [channels, setChannels] = useState("");
+  const deliverable = [pieces && "Peças: " + pieces, channels && "Canais: " + channels].filter(Boolean).join("\n");
   const [mustHave, setMustHave] = useState("");
   const [avoid, setAvoid] = useState("");
   const [approvedHistory, setApprovedHistory] = useState("");
@@ -137,7 +139,11 @@ export function BriefingMoodboardClient() {
             </select>
           </label>
           <Field label="Público" value={audience} onChange={setAudience} placeholder="Quem precisa ser impactado?" />
-          <Field label="Peça / canal" value={deliverable} onChange={setDeliverable} placeholder="Ex.: carrossel, KV, apresentação, landing page" />
+          <div className="text-xs leading-5 text-zinc-500 md:self-end">Selecione os formatos e canais de comunicação abaixo.</div>
+        </div>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <TagSelector label="Peças e entregáveis" value={pieces} onChange={setPieces} maxLength={190} suggestions={["Key Visual", "Carrossel", "Post estático", "Apresentação", "Landing page", "Banner", "Cartaz", "Lambe-lambe", "Vídeo", "E-book", "Infográfico", "Identidade visual", "Cenografia", "Sinalização", "Credencial", "Brindes", "Adesivação", "Convite", "Newsletter", "Material impresso"]} />
+          <TagSelector label="Canais de comunicação" value={channels} onChange={setChannels} maxLength={190} suggestions={["Instagram", "LinkedIn", "Facebook", "TikTok", "YouTube", "WhatsApp", "E-mail", "Website", "Evento presencial", "Evento online", "Comunicação interna", "Mídia impressa", "Mídia externa (OOH)", "Ponto de venda"]} />
         </div>
         <label className="mt-4 grid gap-1 text-xs font-semibold text-zinc-600">Briefing
           <textarea value={briefing} onChange={(event) => setBriefing(event.target.value)} rows={8} maxLength={6000} placeholder="Cole o briefing completo: objetivo, mensagem, contexto, tom, referências desejadas..." className="rounded-xl border border-[var(--share-line)] p-4 text-sm font-normal leading-6" />
@@ -229,7 +235,7 @@ export function BriefingMoodboardClient() {
 function Field({label,value,onChange,placeholder}:{label:string;value:string;onChange:(v:string)=>void;placeholder?:string}) {
   return <label className="grid gap-1 text-xs font-semibold text-zinc-600">{label}<input value={value} onChange={(e)=>onChange(e.target.value)} placeholder={placeholder} className="h-11 rounded-xl border border-[var(--share-line)] px-3 text-sm font-normal" /></label>;
 }
-function TagSelector({label,value,onChange,suggestions}:{label:string;value:string;onChange:(v:string)=>void;suggestions:string[]}) {
+function TagSelector({label,value,onChange,suggestions,maxLength=1200}:{label:string;value:string;onChange:(v:string)=>void;suggestions:string[];maxLength?:number}) {
   const [custom,setCustom] = useState("");
   const [added,setAdded] = useState<string[]>([]);
   const [message,setMessage] = useState("");
@@ -239,7 +245,7 @@ function TagSelector({label,value,onChange,suggestions}:{label:string;value:stri
   function toggle(option:string) {
     const exists = selected.some(item=>normalize(item)===normalize(option));
     const next = exists ? selected.filter(item=>normalize(item)!==normalize(option)) : [...selected,option];
-    if(next.join("\n").length>1200){setMessage("Limite de 1.200 caracteres atingido.");return;}
+    if(next.join("\n").length>maxLength){setMessage("Limite de "+maxLength.toLocaleString("pt-BR")+" caracteres atingido.");return;}
     setMessage("");
     onChange(next.join("\n"));
   }
@@ -249,7 +255,7 @@ function TagSelector({label,value,onChange,suggestions}:{label:string;value:stri
     const existing=options.find(option=>normalize(option)===normalize(item));
     const chosen=existing||item;
     if(!selected.some(option=>normalize(option)===normalize(chosen))){
-      if([...selected,chosen].join("\n").length>1200){setMessage("Limite de 1.200 caracteres atingido.");return;}
+      if([...selected,chosen].join("\n").length>maxLength){setMessage("Limite de "+maxLength.toLocaleString("pt-BR")+" caracteres atingido.");return;}
       toggle(chosen);
     }
     if(!existing)setAdded(previous=>[...previous,item]);
