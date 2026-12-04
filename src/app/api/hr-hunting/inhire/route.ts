@@ -56,15 +56,17 @@ export async function POST(request:Request) {
     const sheet=safeSheetLink(data.spreadsheetUrl,"sheet");
     const xlsx=sheet&&safeSheetLink(data.xlsxUrl,"xlsx");
     const total=Number.isSafeInteger(data.total)&&data.total>=0?data.total:undefined;
-    const jobs=Array.isArray(data.jobs)?data.jobs.slice(0,100).flatMap((j:unknown)=>{
+    const jobList=data.vagas??data.jobs;
+    const jobs=Array.isArray(jobList)?jobList.slice(0,100).flatMap((j:unknown)=>{
       if(!j||typeof j!=="object")return [];
       const x=j as Record<string,unknown>;const id=typeof x.id==="string"?x.id:typeof x.jobId==="string"?x.jobId:"";
       if(!allowedJobIds.includes(id))return [];
-      return [{id,title:typeof x.title==="string"?x.title.slice(0,200):typeof x.name==="string"?x.name.slice(0,200):id}];
+      return [{id,title:typeof x.title==="string"?x.title.slice(0,200):typeof x.nome==="string"?x.nome.slice(0,200):typeof x.name==="string"?x.name.slice(0,200):id}];
     }):[];
-    const pipeline=Array.isArray(data.pipeline)?data.pipeline.slice(0,100).flatMap((p:unknown)=>{
+    const pipelineItems=Array.isArray(data.pipeline)?data.pipeline:data.pipeline&&typeof data.pipeline==="object"?Object.entries(data.pipeline).map(([stage,count])=>({stage,count})):[];
+    const pipeline=pipelineItems.slice(0,100).flatMap((p:unknown)=>{
       if(!p||typeof p!=="object")return [];const x=p as Record<string,unknown>;return typeof x.stage==="string"&&typeof x.count==="number"&&Number.isSafeInteger(x.count)&&x.count>=0?[{stage:x.stage.slice(0,100),count:x.count}]:[];
-    }):[];
+    });
     if(action==="exportar_candidatos"&&!sheet) return fail("A exportação não retornou um link privado válido.",502);
     return NextResponse.json({ok:true,reply:action==="listar_vagas"?jobs.length+" vaga(s) disponível(is) nesta consulta.":action==="exportar_candidatos"?"Planilha gerada com acesso restrito.":total!==undefined?total+" candidatura(s) localizada(s).":"Consulta concluída.",jobs,pipeline,total,spreadsheetUrl:sheet,xlsxUrl:xlsx||undefined},{headers:{"Cache-Control":"no-store"}});
   } catch {return fail("Não foi possível concluir a consulta. Verifique a integração e as execuções do n8n.",502);}
